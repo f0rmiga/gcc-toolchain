@@ -87,6 +87,34 @@ copts = select({
 Note that these settings only match when the flag is set explicitly, so a `select()` over them
 needs a `//conditions:default` branch to cover the unset case.
 
+## Choosing the host architecture
+
+`target_arch` names the architecture a toolchain produces code FOR. `host_arch` names the one its
+binaries RUN on, i.e. the CPU of the execution platform. It defaults to `x86_64` and drives
+`exec_compatible_with` on the generated `toolchain()`, so toolchain resolution only picks a toolchain
+whose binaries the execution platform can run.
+
+To build on aarch64 machines, declare an aarch64-hosted toolchain:
+
+```bazel
+gcc_toolchains.toolchain(
+    name = "gcc_toolchain_aarch64_host",
+    host_arch = "aarch64",
+    target_arch = "aarch64",
+)
+```
+
+Registered next to the x86_64-hosted ones, it is selected only when the execution platform is
+aarch64, so x86_64 builds resolve exactly as before.
+
+`host_arch` is not inferred from the machine running Bazel, because under remote execution that is
+not the machine running the compiler: an aarch64 laptop driving an x86_64 remote executor still
+needs the x86_64-hosted toolchain.
+
+gcc-builds publishes aarch64-hosted archives from the `08072026` release on, which covers GCC
+14.3.0 and newer. Asking for a version with no build for that host fails at fetch time, naming the
+hosts it does have. `armv7` is a target only.
+
 ## Language Support
 
 ### Pure C
