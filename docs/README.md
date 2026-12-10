@@ -207,6 +207,27 @@ Then build with:
 bazel build --config lld //<your_binary>
 ```
 
+## Linking the C++ runtime from the toolchain
+
+The `static_link_cpp_runtimes` feature links `libstdc++` and `libgcc` from the toolchain archive.
+When a binary links dynamically (`linkstatic = False`), Bazel puts `libstdc++.so.6` and
+`libgcc_s.so.1` in its runfiles, so it does not load the host copies. When it links statically, the
+toolchain links `libstdc++.a` and `libgcc` into the binary.
+
+```bazel
+cc_binary(
+    name = "my_program",
+    srcs = ["main.cc"],
+    features = ["static_link_cpp_runtimes"],
+)
+```
+
+Or enable it for an entire build:
+
+```shell
+build --features static_link_cpp_runtimes
+```
+
 ## Running sanitizers
 
 If you want to run automated tests with the sanitizers enabled, see how we do testing under
