@@ -11,7 +11,7 @@ This module provides the definitions for registering a GCC toolchain for C and C
 gcc_toolchain(<a href="#gcc_toolchain-name">name</a>, <a href="#gcc_toolchain-binary_prefix">binary_prefix</a>, <a href="#gcc_toolchain-enable_fortran">enable_fortran</a>, <a href="#gcc_toolchain-extra_asmflags">extra_asmflags</a>, <a href="#gcc_toolchain-extra_cflags">extra_cflags</a>, <a href="#gcc_toolchain-extra_cxxflags">extra_cxxflags</a>,
               <a href="#gcc_toolchain-extra_enabled_features">extra_enabled_features</a>, <a href="#gcc_toolchain-extra_fflags">extra_fflags</a>, <a href="#gcc_toolchain-extra_known_features">extra_known_features</a>, <a href="#gcc_toolchain-extra_ldflags">extra_ldflags</a>, <a href="#gcc_toolchain-fincludes">fincludes</a>,
               <a href="#gcc_toolchain-gcc_toolchain_workspace_name">gcc_toolchain_workspace_name</a>, <a href="#gcc_toolchain-gcc_version">gcc_version</a>, <a href="#gcc_toolchain-gcc_versions">gcc_versions</a>, <a href="#gcc_toolchain-includes">includes</a>, <a href="#gcc_toolchain-repo_mapping">repo_mapping</a>,
-              <a href="#gcc_toolchain-supports_param_files">supports_param_files</a>, <a href="#gcc_toolchain-target_arch">target_arch</a>)
+              <a href="#gcc_toolchain-supports_param_files">supports_param_files</a>, <a href="#gcc_toolchain-target_arch">target_arch</a>, <a href="#gcc_toolchain-target_libc">target_libc</a>)
 </pre>
 
 
@@ -39,6 +39,7 @@ gcc_toolchain(<a href="#gcc_toolchain-name">name</a>, <a href="#gcc_toolchain-bi
 | <a id="gcc_toolchain-repo_mapping"></a>repo_mapping |  A dictionary from local repository name to global repository name. This allows controls over workspace dependency resolution for dependencies of this repository.&lt;p&gt;For example, an entry <code>"@foo": "@bar"</code> declares that, for any time this repository depends on <code>@foo</code> (such as a dependency on <code>@foo//some:target</code>, it should actually resolve that dependency within globally-declared <code>@bar</code> (<code>@bar//some:target</code>).   | <a href="https://bazel.build/rules/lib/dict">Dictionary: String -> String</a> | required |  |
 | <a id="gcc_toolchain-supports_param_files"></a>supports_param_files |  Set <code>supports_param_files = 1</code> on the generated <code>cc_toolchain</code>, which lets Bazel pass linker arguments via an <code>@params</code> file. Enable this when link command lines for large targets overflow <code>ARG_MAX</code> (e.g. <code>collect2: posix_spawn: Argument list too long</code>). Off by default to preserve historical behavior.   | Boolean | optional | <code>False</code> |
 | <a id="gcc_toolchain-target_arch"></a>target_arch |  The target architecture this toolchain produces. E.g. x86_64.   | String | required |  |
+| <a id="gcc_toolchain-target_libc"></a>target_libc |  The libc name and version reported in the cc toolchain identity. E.g. glibc_2.28.   | String | optional | <code>"local"</code> |
 
 
 <a id="gcc_declare_toolchain"></a>

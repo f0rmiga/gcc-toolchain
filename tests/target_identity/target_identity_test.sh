@@ -16,12 +16,14 @@
 
 set -euo pipefail
 
-case "$(uname -m)" in
-  x86_64) expected="x86_64-linux-gnu" ;;
-  aarch64) expected="aarch64-linux-gnu" ;;
-esac
+check() {
+  local file="$1" expected="$2"
+  if [[ "$(cat "${file}")" != "${expected} glibc" ]]; then
+    echo "unexpected cc toolchain identity in ${file}: $(cat "${file}")" >&2
+    exit 1
+  fi
+}
 
-if [[ "$(cat "${IDENTITY}")" != "${expected} glibc" ]]; then
-  echo "unexpected cc toolchain identity: $(cat "${IDENTITY}")" >&2
-  exit 1
-fi
+check "${IDENTITY_AARCH64}" aarch64-linux-gnu
+check "${IDENTITY_ARMV7}" arm-linux-gnueabihf
+check "${IDENTITY_X86_64}" x86_64-linux-gnu

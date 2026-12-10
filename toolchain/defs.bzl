@@ -31,6 +31,12 @@ _TRIPLE_BINARY_PREFIXES = {
     "x86_64": "x86_64-linux-",
 }
 
+_TARGET_SYSTEM_NAMES = {
+    "aarch64": "aarch64-linux-gnu",
+    "armv7": "arm-linux-gnueabihf",
+    "x86_64": "x86_64-linux-gnu",
+}
+
 def _detect_binary_prefix(rctx, target_arch):
     """Resolves the prefix that `bin/` binaries carry in the extracted toolchain.
 
@@ -270,7 +276,7 @@ def _gcc_toolchain_impl(rctx):
         # cc_toolchain attributes
         supports_param_files = 1 if rctx.attr.supports_param_files else 0,
         target_libc = rctx.attr.target_libc,
-        target_system_name = "{}-linux-gnu".format(rctx.attr.target_arch),
+        target_system_name = _TARGET_SYSTEM_NAMES.get(rctx.attr.target_arch, "{}-linux-gnu".format(rctx.attr.target_arch)),
 
         # Fortran, if enabled
         **_fortran_vars(

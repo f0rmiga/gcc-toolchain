@@ -13,15 +13,31 @@
 # limitations under the License.
 
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
-
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":identity.bzl", "identity")
 
-identity(name = "identity")
+[
+    identity(
+        name = "identity_" + arch,
+        platform = "//platforms:{}_linux".format(arch),
+    )
+    for arch in [
+        "aarch64",
+        "armv7",
+        "x86_64",
+    ]
+]
 
 sh_test(
     name = "target_identity_test",
     srcs = ["target_identity_test.sh"],
-    data = [":identity"],
-    env = {"IDENTITY": "$(rootpath :identity)"},
+    data = [
+        ":identity_aarch64",
+        ":identity_armv7",
+        ":identity_x86_64",
+    ],
+    env = {
+        "IDENTITY_AARCH64": "$(rootpath :identity_aarch64)",
+        "IDENTITY_ARMV7": "$(rootpath :identity_armv7)",
+        "IDENTITY_X86_64": "$(rootpath :identity_x86_64)",
+    },
 )

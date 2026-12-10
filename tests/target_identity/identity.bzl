@@ -12,9 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
+"""Writes the target system name and libc of the resolved cc toolchain."""
 
 load("@bazel_tools//tools/cpp:toolchain_utils.bzl", "find_cpp_toolchain", "use_cpp_toolchain")
+
+def _platform_transition_impl(_settings, attr):
+    return {"//command_line_option:platforms": str(attr.platform)}
+
+_platform_transition = transition(
+    implementation = _platform_transition_impl,
+    inputs = [],
+    outputs = ["//command_line_option:platforms"],
+)
 
 def _identity_impl(ctx):
     toolchain = find_cpp_toolchain(ctx)
@@ -24,6 +33,11 @@ def _identity_impl(ctx):
 
 identity = rule(
     implementation = _identity_impl,
-    attrs = {"_cc_toolchain": attr.label(default = "@bazel_tools//tools/cpp:current_cc_toolchain")},
+    attrs = {
+        "platform": attr.label(mandatory = True),
+        "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
+        "_cc_toolchain": attr.label(default = "@bazel_tools//tools/cpp:current_cc_toolchain"),
+    },
+    cfg = _platform_transition,
     toolchains = use_cpp_toolchain(),
 )
