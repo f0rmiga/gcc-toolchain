@@ -12,13 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+cc_binary(
+    name = "dynamic_runtimes",
+    srcs = ["main.cc"],
+    features = ["static_link_cpp_runtimes"],
+    linkstatic = False,
+)
+
+cc_binary(
+    name = "static_runtimes",
+    srcs = ["main.cc"],
+    features = ["static_link_cpp_runtimes"],
+)
 
 sh_test(
     name = "runtime_libs_test",
     srcs = ["runtime_libs_test.sh"],
-    data = ["@gcc_toolchain_x86_64//:dynamic_runtime_lib"],
+    data = [
+        ":dynamic_runtimes",
+        ":static_runtimes",
+        "@gcc_toolchain_x86_64//:readelf",
+    ],
     env = {
-        "RUNTIME_LIBS": "$(rootpaths @gcc_toolchain_x86_64//:dynamic_runtime_lib)",
+        "DYNAMIC_BINARY": "$(rootpath :dynamic_runtimes)",
+        "READELF": "$(rootpath @gcc_toolchain_x86_64//:readelf)",
+        "STATIC_BINARY": "$(rootpath :static_runtimes)",
     },
 )
