@@ -98,3 +98,11 @@ sh_test(
     },
     tags = ["manual"],
 )
+
+# -fsanitize links read libsanitizer.spec, so it must be a declared input.
+sh_test(
+    name = "libsanitizer_spec_test",
+    srcs = ["libsanitizer_spec_test.sh"],
+    args = ["$(rootpaths @gcc_toolchain_x86_64//:lib)"],
+    data = ["@gcc_toolchain_x86_64//:lib"],
+)
