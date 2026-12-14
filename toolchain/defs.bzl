@@ -319,86 +319,86 @@ def _fortran_vars(enable_fortran, gcc_toolchain_workspace_name, include_prefix, 
 AVAILABLE_GCC_VERSIONS = {
     "12.5.0": {
         "aarch64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/18082025/gcc-toolchain-12.5.0-aarch64.tar.xz",
-            "sha256": "7b0e25133a98d44b648a925ba11f64a3adc470e87668af80ce2c3af389ebe9be",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-12.5.0-aarch64.tar.xz",
+            "sha256": "87b5713d02329c10c376b78c4ba3e51fa37367a743c08d92b3be016136b7cf66",
         },
         "armv7": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/18082025/gcc-toolchain-12.5.0-armv7.tar.xz",
-            "sha256": "a0ef76c8cc517b3d76dd2f09b1a371975b2ff1082e2f9372ed79af01b9292934",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-12.5.0-armv7.tar.xz",
+            "sha256": "5c843f6d3f5988c7a617f9a618b1e56909e278dc7a3300511ff2e9aae7490e60",
         },
         "x86_64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/18082025/gcc-toolchain-12.5.0-x86_64.tar.xz",
-            "sha256": "51076e175839b434bb2dc0006c0096916df585e8c44666d35b0e3ce821d535db",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-12.5.0-x86_64.tar.xz",
+            "sha256": "cefdd561cc2c8afc733f381267773caa7f21c082c6ccedbbbd5daf29fa11fc21",
         },
     },
     "13.4.0": {
         "aarch64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/18082025/gcc-toolchain-13.4.0-aarch64.tar.xz",
-            "sha256": "770cf6bf62bdf78763de526d3a9f5cae4c19f1a3aca0ef8f18b05f1a46d1ffaf",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-13.4.0-aarch64.tar.xz",
+            "sha256": "3445a7839a2f6e47d808a3271ff283f8a538f74bdaadc860c39f8ce0523dc6d0",
         },
         "armv7": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/18082025/gcc-toolchain-13.4.0-armv7.tar.xz",
-            "sha256": "1b2739b5003c5a3f0ab7c4cc7fb95cc99c0e933982512de7255c2bd9ced757ad",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-13.4.0-armv7.tar.xz",
+            "sha256": "4f3e489e95451148214d49c52bea3e93b3621e2dac9a1797b8bac5730f5da744",
         },
         "x86_64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/18082025/gcc-toolchain-13.4.0-x86_64.tar.xz",
-            "sha256": "d96071c1b98499afd7b7b56ebd69ad414020edf66e982004acffe7df8aaf7e02",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-13.4.0-x86_64.tar.xz",
+            "sha256": "436d4b327aa78aad448553a44f56b4b5770bd57cf93b1f7499ab618bf664b3fe",
         },
     },
     "14.3.0": {
         "aarch64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-14.3.0-aarch64.tar.xz",
-            "sha256": "b5a73bc840938c8dbb49e2f15b8b8d63e5c33beae0be2aa9a7c52b593522cdcd",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-14.3.0-aarch64.tar.xz",
+            "sha256": "152d4d8a9cd48c7a4b53a806617c082314958af1981474cabe64a79aa258f01d",
         },
         "armv7": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-14.3.0-armv7.tar.xz",
-            "sha256": "376684c062a23e84b619a717fa4c7bba336211c8b48169f76eb5aa6ed4da6bb8",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-14.3.0-armv7.tar.xz",
+            "sha256": "81868f3b4c0cd673df4cf5cfd5b20230cee777dbf728cfaf6f62ac41cdf675c7",
         },
         "x86_64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-14.3.0-x86_64.tar.xz",
-            "sha256": "d155a38e4acff9588df466f0edc98c1a2c54d09bc0162805ba38908cfd7a1d28",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-14.3.0-x86_64.tar.xz",
+            "sha256": "d375a2f4eec5e296b6c5b31b1b402087485ffd37456eec81f975675d45fcbb50",
         },
     },
     "15.2.0": {
         "aarch64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-15.2.0-aarch64.tar.xz",
-            "sha256": "f38696590786e7c99d3bb5b8ce9ed66be6224d505fa45dcae0b2a6ec07eb0570",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-15.2.0-aarch64.tar.xz",
+            "sha256": "f13873705f4e902d2087ad77393c6c7b4e972728eda545c9c31fa6c5f3f1e3ef",
         },
         "armv7": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-15.2.0-armv7.tar.xz",
-            "sha256": "8ecb5b35aa25efe78772701c70ed27eda727264303d03cffc372a6f24f18be90",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-15.2.0-armv7.tar.xz",
+            "sha256": "f0fe3f181b9c8fa460f91a585317ce61e0d3773e7265f7d3ba08df98502da882",
         },
         "x86_64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-15.2.0-x86_64.tar.xz",
-            "sha256": "f31edf791877935258dcc864afbfb7c9f9238be9f7d9da0ee57f5bc121074457",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-15.2.0-x86_64.tar.xz",
+            "sha256": "38fb9eb5d646598ec97fd48e04ea2a76f9bc670e06bda339117a3633b1839b97",
         },
     },
     "16.1.0": {
         "aarch64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-16.1.0-aarch64.tar.xz",
-            "sha256": "4331e513156a699c1015fb94021497306f0a896520efbad8b3e16418eb683468",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-16.1.0-aarch64.tar.xz",
+            "sha256": "da7f2f89d0a0d50fefb27fe509e5585ceac143676488db21c31a95838546ab4d",
         },
         "armv7": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-16.1.0-armv7.tar.xz",
-            "sha256": "8d42c1fd130ccb170fe8d5d17148ae2d3f97134ac0009fdcac87550fec6a6289",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-16.1.0-armv7.tar.xz",
+            "sha256": "8062a002f1f91eb58da2836993955e361c02589144738c0f2974b29b45869459",
         },
         "x86_64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/08072026/gcc-toolchain-16.1.0-x86_64.tar.xz",
-            "sha256": "cfd8ca5bc365c1c838825ed6e44c7b2c309aada25791f76ef73b1aec819e362e",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-16.1.0-x86_64.tar.xz",
+            "sha256": "abb64c0933abbe6bacae4ab6d02c93ba62284c17575d4b5f0a9be794fa9ed9cf",
         },
     },
     "16.2.0": {
         "aarch64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/10082026/gcc-toolchain-16.2.0-aarch64.tar.xz",
-            "sha256": "6407b35116f21c59e98ab5ad68ddd8ff5f3e0469723a5d465ec08ed615b11a55",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-16.2.0-aarch64.tar.xz",
+            "sha256": "1cd7733ba7494c989ca83435fffbf382b8dd6815f60894453cf391fe428c502d",
         },
         "armv7": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/10082026/gcc-toolchain-16.2.0-armv7.tar.xz",
-            "sha256": "515da8a22fa560002d3d149ad701acb725502c70f7bf8d4905f90b0830d38238",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-16.2.0-armv7.tar.xz",
+            "sha256": "313e135d50662973c6dbcd966e4851ba814957f20d114b0232fcb5909f6dfe15",
         },
         "x86_64": {
-            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/10082026/gcc-toolchain-16.2.0-x86_64.tar.xz",
-            "sha256": "54af34c821e59b03ded8f82d3a1104426ec4baaf3b226233e1fd76ad5dcb78cf",
+            "url": "https://github.com/f0rmiga/gcc-builds/releases/download/14122026/gcc-toolchain-16.2.0-x86_64.tar.xz",
+            "sha256": "a87db399a280acff7cba8c44e88e4f56d1d27e26647e3aa37ddbee0d3d6789b8",
         },
     },
 }
