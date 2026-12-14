@@ -16,7 +16,7 @@
 # limitations under the License.
 
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
-load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load(":defs.bzl", "AVAILABLE_GCC_VERSIONS")
 
 # Selects which GCC version the registered toolchains resolve to. The empty default defers to the
@@ -37,6 +37,31 @@ string_flag(
     )
     for gcc_version in AVAILABLE_GCC_VERSIONS
 ]
+
+# Turn on the aflplusplus and aflplusplus-cmplog features of the toolchains.
+bool_flag(
+    name = "aflplusplus",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+bool_flag(
+    name = "aflplusplus_cmplog",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "aflplusplus_enabled",
+    flag_values = {":aflplusplus": "True"},
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "aflplusplus_cmplog_enabled",
+    flag_values = {":aflplusplus_cmplog": "True"},
+    visibility = ["//visibility:public"],
+)
 
 exports_files(
     ["config.bzl"],

@@ -60,9 +60,9 @@ adding or removing a version also means:
 
 - adding it to the `gcc_versions` matrix in
   [.github/workflows/default.yaml](../.github/workflows/default.yaml);
-- checking whether the tarball ships `bin/ld.lld`. GCC versions built without it cannot use the
-  `linker-lld` feature, so mark those versions incompatible in `//tests/lld` for the test to be
-  skipped rather than failing.
+- checking whether the tarball ships `bin/ld.lld` and `bin/afl-cc`. GCC versions built without
+  them cannot use the `linker-lld` and `aflplusplus` features, so mark those versions incompatible
+  in `//tests/lld` and `//tests/aflplusplus` for the tests to be skipped rather than failing.
 
 ## 4. Regenerate the docs
 
@@ -131,6 +131,9 @@ tree:
 tar -tJf /tmp/toolchain.tar.xz | grep -E '^\./bin/'
 tar -tJf /tmp/toolchain.tar.xz | grep -E '^\./(lib|include)/'
 ```
+
+The `aflplusplus` features expect `bin/afl-gcc-fast` and `bin/afl-g++-fast`, the plugins, the
+runtime and `libAFLDriver.a` in `lib/afl`, and `afl-fuzz` with its tools in `sysroot/usr/bin`.
 
 Detection only covers the binary prefix. If the include or library directories move, both
 `_gcc_toolchain_impl` and `_TOOLCHAIN_BUILD_FILE_CONTENT` need updating.
