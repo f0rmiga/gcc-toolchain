@@ -19,11 +19,27 @@
 
 set -o errexit -o nounset -o pipefail
 
-# Getting the execroot by navigating to a relative directory from the resolved
-# symlinks of the BASH_SOURCE[0] is more reliable than navigating to the
-# execroot from $PWD. This is due to the fact that the Bazel C++ toolchain can
-# be called from different working directories (e.g. rules_foreign_cc rules).
-EXECROOT="${EXECROOT:-"$(realpath "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../../..")"}"
+# Getting the execroot by navigating to a relative directory from the path of
+# BASH_SOURCE[0] is more reliable than navigating to the execroot from $PWD.
+# This is due to the fact that the Bazel C++ toolchain can be called from
+# different working directories (e.g. rules_foreign_cc rules).
+#
+# Bazel's sandbox stages the wrapper as a symlink to the same path in the real
+# execroot. Following that one link keeps the toolchain outside the sandbox,
+# where its sysroot and the glibc linker scripts in it agree on their real
+# paths. Symlinks must not be resolved any further: the external repository
+# directory may itself be a symlink out of the execroot (e.g. into Bazel's
+# repository contents cache), so "../../.." is applied lexically by `cd` and
+# `pwd`. Plain `readlink` and these builtins work on any host.
+if [[ -z "${EXECROOT:-}" ]]; then
+    wrapper="${BASH_SOURCE[0]}"
+    if [[ -L "${wrapper}" ]]; then
+        target="$(readlink "${wrapper}")"
+        if [[ "${target}" != "/"* ]]; then target="${wrapper%/*}/${target}"; fi
+        wrapper="${target}"
+    fi
+    EXECROOT="$(CDPATH='' cd -- "${wrapper%/*}/../../.." && pwd)"
+fi
 export EXECROOT
 export PATH="__PATH__"
 args=("$@")
