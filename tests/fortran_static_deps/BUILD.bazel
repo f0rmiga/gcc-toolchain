@@ -31,6 +31,8 @@ fortran_library(
 fortran_binary(
     name = "fortran_static_deps",
     srcs = ["main.f90"],
+    # The remote executors do not have libgfortran.
+    features = ["static_libgfortran"],
     deps = [":mid"],
 )
 
