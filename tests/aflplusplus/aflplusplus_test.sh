@@ -25,6 +25,14 @@ export AFL_SKIP_CPUFREQ=1
 # afl-fuzz refuses the options that the sanitizer configs set.
 unset ASAN_OPTIONS LSAN_OPTIONS MSAN_OPTIONS
 
+# The machine that runs the test may not have the runtime of the sanitizer that the targets are
+# built with.
+for runtime in ${SANITIZER_RUNTIMES}; do
+    if grep --quiet --text "$(basename "${runtime}")" "${STDIN_TARGET}"; then
+        export AFL_PRELOAD="${AFL_PRELOAD:+${AFL_PRELOAD}:}${PWD}/${runtime}"
+    fi
+done
+
 readonly FUZZ_TIMEOUT_SECS=120
 readonly EXEC_TIMEOUT_MSECS=5000
 

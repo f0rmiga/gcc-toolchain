@@ -165,9 +165,6 @@ aflplusplus_action_names = [
     action_name
     for actions in aflplusplus_actions
     for action_name in actions.action_names
-] + [
-    FORTRAN_ACTION_NAMES.fortran_compile,
-    FORTRAN_ACTION_NAMES.fortran_link_executable,
 ]
 
 lto_index_actions = [
@@ -189,6 +186,10 @@ def _compiler_tools(compiler, aflplusplus_compiler, tool_paths, aflplusplus_tool
 
     # Bazel takes the first tool whose features are all enabled.
     return [
+        tool(
+            path = aflplusplus_tool_paths["aflplusplus-cmplog-" + aflplusplus_compiler],
+            with_features = [with_feature_set(features = ["aflplusplus-cmplog"])],
+        ),
         tool(
             path = aflplusplus_tool_paths["aflplusplus-" + aflplusplus_compiler],
             with_features = [with_feature_set(features = ["aflplusplus"])],
@@ -499,8 +500,8 @@ def _impl(ctx):
         for sanitizer in sanitizers
     ]
 
-    # These select afl-cc as the tool of the action configs and configure it. They do so in the
-    # environment because Bazel does not rerun a compile action when only its tool changes.
+    # These select the afl-cc wrappers as the tools of the action configs. They repeat what the
+    # wrappers export because Bazel does not rerun a compile action when only its tool changes.
     aflplusplus_features = []
     if not ctx.attr.exec_configuration:
         aflplusplus_features = [
@@ -510,7 +511,6 @@ def _impl(ctx):
                 env_sets = [env_set(
                     actions = aflplusplus_action_names,
                     env_entries = [
-                        # Leaves the optimization flags to the compilation mode of the build.
                         env_entry(key = "AFL_DONT_OPTIMIZE", value = "1"),
                         env_entry(key = "AFL_QUIET", value = "1"),
                     ],

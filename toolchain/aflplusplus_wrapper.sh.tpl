@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Runs a compiler of the toolchain through afl-cc, which the AFL++ features configure.
+# Runs a compiler of the toolchain through afl-cc.
 
 set -o errexit -o nounset -o pipefail
 
@@ -30,6 +30,14 @@ else
 fi
 
 export __compiler_variable__="${EXECROOT}/__compiler__"
+
+# Leaves the optimization flags to the compilation mode of the build.
+export AFL_DONT_OPTIMIZE=1
+export AFL_QUIET=1
+
+if [[ "__cmplog__" == "true" ]]; then
+    export AFL_GCC_CMPLOG=1
+fi
 
 if [[ ! -x "${EXECROOT}/__afl_cc__" ]]; then
     >&2 echo "ERROR: this toolchain does not ship AFL++: __afl_cc__ is missing."

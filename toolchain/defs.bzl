@@ -800,20 +800,22 @@ def _render_tool_paths(rctx, path_prefix, binary_prefix):
 def _render_aflplusplus_tool_paths(rctx, path_prefix):
     tool_paths = {}
     for compiler, afl_cc in _AFLPLUSPLUS_COMPILERS.items():
-        name = "aflplusplus-" + compiler
-        wrapped_tool_path = paths.join("xbin", name)
-        rctx.template(
-            wrapped_tool_path,
-            rctx.attr._aflplusplus_wrapper_sh_template,
-            substitutions = {
-                "__afl_cc__": paths.join(path_prefix, "bin", afl_cc.afl_cc),
-                "__afl_path__": paths.join(path_prefix, _AFLPLUSPLUS_HELPER_PATH),
-                "__compiler__": paths.join(path_prefix, "xbin", compiler),
-                "__compiler_variable__": afl_cc.compiler_variable,
-            },
-            executable = True,
-        )
-        tool_paths[name] = wrapped_tool_path
+        for cmplog in [False, True]:
+            name = "aflplusplus-{}{}".format("cmplog-" if cmplog else "", compiler)
+            wrapped_tool_path = paths.join("xbin", name)
+            rctx.template(
+                wrapped_tool_path,
+                rctx.attr._aflplusplus_wrapper_sh_template,
+                substitutions = {
+                    "__afl_cc__": paths.join(path_prefix, "bin", afl_cc.afl_cc),
+                    "__afl_path__": paths.join(path_prefix, _AFLPLUSPLUS_HELPER_PATH),
+                    "__cmplog__": "true" if cmplog else "false",
+                    "__compiler__": paths.join(path_prefix, "xbin", compiler),
+                    "__compiler_variable__": afl_cc.compiler_variable,
+                },
+                executable = True,
+            )
+            tool_paths[name] = wrapped_tool_path
     return tool_paths
 
 def gcc_declare_toolchain(

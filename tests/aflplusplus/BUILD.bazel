@@ -149,6 +149,9 @@ sh_test(
         ":stdin_target_instrumented",
         "@gcc_toolchain_x86_64//:afl-fuzz",
         "@gcc_toolchain_x86_64//:afl-showmap",
+        "@gcc_toolchain_x86_64//:libasan",
+        "@gcc_toolchain_x86_64//:liblsan",
+        "@gcc_toolchain_x86_64//:libubsan",
     ],
     # The AFL++ tools warn about the AFL_ variables that they do not know.
     env = {
@@ -163,6 +166,11 @@ sh_test(
             "$(rootpath :fortran_excluded_target_cmplog)",
         ]),
         "PERSISTENT_TARGET": "$(rootpath :persistent_target_instrumented)",
+        "SANITIZER_RUNTIMES": " ".join([
+            "$(rootpath @gcc_toolchain_x86_64//:libasan)",
+            "$(rootpath @gcc_toolchain_x86_64//:liblsan)",
+            "$(rootpath @gcc_toolchain_x86_64//:libubsan)",
+        ]),
         "STDIN_TARGET": "$(rootpath :stdin_target_instrumented)",
         "TOOL_AFL_FUZZ": "$(rootpath @gcc_toolchain_x86_64//:afl-fuzz)",
         "TOOL_AFL_SHOWMAP": "$(rootpath @gcc_toolchain_x86_64//:afl-showmap)",
