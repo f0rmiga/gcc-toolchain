@@ -15,7 +15,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//rules_cc:defs.bzl", "cc_binary", "cc_library")
 load("//rules_fortran:defs.bzl", "fortran_binary")
-load(":defs.bzl", "aflplusplus_binary")
+load(":defs.bzl", "aflplusplus_binary", "exec_binary")
 
 # The harness only links with the AFL++ runtime.
 _FUZZING_ONLY_TAGS = ["manual"]
@@ -67,6 +67,43 @@ fortran_binary(
     tags = _FUZZING_ONLY_TAGS,
 )
 
+# Features do not reach the dependencies, so these compile fuzz_me themselves.
+_STANDALONE_SRCS = [
+    "fuzz_me.c",
+    "fuzz_me.h",
+    "stdin_target.c",
+]
+
+cc_binary(
+    name = "explicit_target",
+    srcs = _STANDALONE_SRCS,
+    features = ["aflplusplus"],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+exec_binary(
+    name = "exec_target",
+    binary = ":explicit_target",
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+cc_binary(
+    name = "excluded_target",
+    srcs = _STANDALONE_SRCS,
+    features = ["-aflplusplus"],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+fortran_binary(
+    name = "fortran_excluded_target",
+    srcs = ["fortran_target.f90"],
+    features = [
+        "-aflplusplus",
+        "static_libgfortran",
+    ],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
 [
     aflplusplus_binary(
         name = target + "_instrumented",
@@ -81,16 +118,29 @@ fortran_binary(
     ]
 ]
 
-aflplusplus_binary(
-    name = "magic_target_cmplog",
-    binary = ":magic_target",
-    cmplog = True,
-)
+[
+    aflplusplus_binary(
+        name = target + "_cmplog",
+        binary = ":" + target,
+        cmplog = True,
+    )
+    for target in [
+        "excluded_target",
+        "exec_target",
+        "fortran_excluded_target",
+        "magic_target",
+    ]
+]
 
 sh_test(
     name = "aflplusplus_test",
+    timeout = "long",
     srcs = ["aflplusplus_test.sh"],
     data = [
+        ":excluded_target_cmplog",
+        ":exec_target_cmplog",
+        ":explicit_target",
+        ":fortran_excluded_target_cmplog",
         ":fortran_target_instrumented",
         ":harness_target_instrumented",
         ":magic_target_cmplog",
@@ -102,10 +152,16 @@ sh_test(
     ],
     # The AFL++ tools warn about the AFL_ variables that they do not know.
     env = {
+        "EXPLICIT_TARGET": "$(rootpath :explicit_target)",
         "FORTRAN_TARGET": "$(rootpath :fortran_target_instrumented)",
         "HARNESS_TARGET": "$(rootpath :harness_target_instrumented)",
         "MAGIC_TARGET": "$(rootpath :magic_target_instrumented)",
         "MAGIC_TARGET_CMPLOG": "$(rootpath :magic_target_cmplog)",
+        "NOT_INSTRUMENTED_TARGETS": " ".join([
+            "$(rootpath :excluded_target_cmplog)",
+            "$(rootpath :exec_target_cmplog)",
+            "$(rootpath :fortran_excluded_target_cmplog)",
+        ]),
         "PERSISTENT_TARGET": "$(rootpath :persistent_target_instrumented)",
         "STDIN_TARGET": "$(rootpath :stdin_target_instrumented)",
         "TOOL_AFL_FUZZ": "$(rootpath @gcc_toolchain_x86_64//:afl-fuzz)",

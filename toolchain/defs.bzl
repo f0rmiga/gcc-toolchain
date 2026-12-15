@@ -290,6 +290,7 @@ def _gcc_toolchain_impl(rctx):
         aflplusplus_enabled_setting = str(rctx.attr._aflplusplus_enabled_setting),
         aflplusplus_helper_path = _AFLPLUSPLUS_HELPER_PATH,
         aflplusplus_target_programs = _AFLPLUSPLUS_TARGET_PROGRAMS,
+        exec_configuration_setting = str(rctx.attr._exec_configuration_setting),
 
         # Features
         extra_enabled_features = [str(feature_label) for feature_label in rctx.attr.extra_enabled_features],
@@ -560,6 +561,9 @@ _PRIVATE_ATTRS = {
     "_aflplusplus_wrapper_sh_template": attr.label(
         default = Label("//toolchain:aflplusplus_wrapper.sh.tpl"),
     ),
+    "_exec_configuration_setting": attr.label(
+        default = Label("//toolchain:exec_configuration"),
+    ),
     "_wrapper_sh_template": attr.label(
         default = Label("//toolchain:wrapper.sh.tpl"),
     ),
@@ -796,22 +800,20 @@ def _render_tool_paths(rctx, path_prefix, binary_prefix):
 def _render_aflplusplus_tool_paths(rctx, path_prefix):
     tool_paths = {}
     for compiler, afl_cc in _AFLPLUSPLUS_COMPILERS.items():
-        for cmplog in [False, True]:
-            name = "aflplusplus-{}{}".format("cmplog-" if cmplog else "", compiler)
-            wrapped_tool_path = paths.join("xbin", name)
-            rctx.template(
-                wrapped_tool_path,
-                rctx.attr._aflplusplus_wrapper_sh_template,
-                substitutions = {
-                    "__afl_cc__": paths.join(path_prefix, "bin", afl_cc.afl_cc),
-                    "__afl_path__": paths.join(path_prefix, _AFLPLUSPLUS_HELPER_PATH),
-                    "__cmplog__": "true" if cmplog else "false",
-                    "__compiler__": paths.join(path_prefix, "xbin", compiler),
-                    "__compiler_variable__": afl_cc.compiler_variable,
-                },
-                executable = True,
-            )
-            tool_paths[name] = wrapped_tool_path
+        name = "aflplusplus-" + compiler
+        wrapped_tool_path = paths.join("xbin", name)
+        rctx.template(
+            wrapped_tool_path,
+            rctx.attr._aflplusplus_wrapper_sh_template,
+            substitutions = {
+                "__afl_cc__": paths.join(path_prefix, "bin", afl_cc.afl_cc),
+                "__afl_path__": paths.join(path_prefix, _AFLPLUSPLUS_HELPER_PATH),
+                "__compiler__": paths.join(path_prefix, "xbin", compiler),
+                "__compiler_variable__": afl_cc.compiler_variable,
+            },
+            executable = True,
+        )
+        tool_paths[name] = wrapped_tool_path
     return tool_paths
 
 def gcc_declare_toolchain(
@@ -1061,6 +1063,10 @@ cc_toolchain_config(
     aflplusplus_tool_paths = aflplusplus_tool_paths,
     cxx_builtin_include_directories = {cxx_builtin_include_directories},
     enable_fortran = {enable_fortran},
+    exec_configuration = select({{
+        "{exec_configuration_setting}": True,
+        "//conditions:default": False,
+    }}),
     extra_cflags = {extra_cflags},
     extra_cxxflags = {extra_cxxflags},
     extra_fflags = {extra_fflags},

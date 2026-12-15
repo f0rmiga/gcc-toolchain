@@ -63,6 +63,16 @@ test_instrumentation() {
     echo "OK: '${target}' is instrumented"
 }
 
+# afl-cc links its runtime, which exports this symbol, in everything that it builds.
+test_no_instrumentation() {
+    local -r target=$1
+
+    if grep --quiet --text '__afl_area_ptr' "${target}"; then
+        fail "'${target}' is instrumented"
+    fi
+    echo "OK: '${target}' is not instrumented"
+}
+
 # The persistent mode macros of afl-cc leave a signature in the binary.
 test_persistent_mode() {
     local -r target=$1
@@ -115,6 +125,10 @@ test_persistent_mode "${PERSISTENT_TARGET}"
 test_instrumentation "${FORTRAN_TARGET}"
 # The driver of a libFuzzer harness takes `-` for stdin.
 test_instrumentation "${HARNESS_TARGET}" -
+test_instrumentation "${EXPLICIT_TARGET}"
+for target in ${NOT_INSTRUMENTED_TARGETS}; do
+    test_no_instrumentation "${target}"
+done
 
 test_fuzzing persistent "bug!" -- "${PERSISTENT_TARGET}"
 test_fuzzing harness "bug!" -- "${HARNESS_TARGET}"

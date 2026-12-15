@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Builds a binary with the build flags that instrument the code for AFL++."""
+"""Rules for the tests of the AFL++ instrumentation."""
 
 def _aflplusplus_transition_impl(_settings, attr):
     return {
@@ -29,8 +29,7 @@ _aflplusplus_transition = transition(
     ],
 )
 
-def _aflplusplus_binary_impl(ctx):
-    binary = ctx.attr.binary[0][DefaultInfo]
+def _forward_binary(ctx, binary):
     executable = ctx.actions.declare_file(ctx.label.name)
     ctx.actions.symlink(
         output = executable,
@@ -42,6 +41,9 @@ def _aflplusplus_binary_impl(ctx):
         files = depset([executable]),
         runfiles = ctx.runfiles(files = [executable]).merge(binary.default_runfiles),
     )]
+
+def _aflplusplus_binary_impl(ctx):
+    return _forward_binary(ctx, ctx.attr.binary[0][DefaultInfo])
 
 aflplusplus_binary = rule(
     implementation = _aflplusplus_binary_impl,
@@ -55,6 +57,23 @@ aflplusplus_binary = rule(
         ),
         "cmplog": attr.bool(
             doc = "Whether to build the CMPLOG variant of the binary.",
+        ),
+    },
+    executable = True,
+)
+
+def _exec_binary_impl(ctx):
+    return _forward_binary(ctx, ctx.attr.binary[DefaultInfo])
+
+exec_binary = rule(
+    implementation = _exec_binary_impl,
+    doc = "Builds a binary for the exec configuration.",
+    attrs = {
+        "binary": attr.label(
+            cfg = "exec",
+            doc = "The binary to build.",
+            executable = True,
+            mandatory = True,
         ),
     },
     executable = True,

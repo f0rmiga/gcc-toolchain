@@ -63,6 +63,14 @@ config_setting(
     visibility = ["//visibility:public"],
 )
 
+# The exec configuration, by the suffix that its transition sets. Bazel 7 has no public marker for
+# it.
+config_setting(
+    name = "exec_configuration",
+    values = {"platform_suffix": "exec"},
+    visibility = ["//visibility:public"],
+)
+
 exports_files(
     ["config.bzl"],
     visibility = ["//visibility:public"],

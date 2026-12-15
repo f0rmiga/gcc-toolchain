@@ -289,7 +289,10 @@ bazel build -c opt --@gcc_toolchain//toolchain:aflplusplus //<your_fuzz_target>
 ```
 
 To instrument a target whatever the flags of the build, give it the `aflplusplus` feature instead.
-To leave one out, give it `-aflplusplus`.
+To leave one out, give it `-aflplusplus`. A feature only applies to the target that has it: the
+libraries of a fuzz target need `aflplusplus` as well to be instrumented, and a binary that links
+instrumented libraries needs it for the runtime of AFL++. The tools that the build runs are never
+instrumented.
 
 Then run the fuzzer of the toolchain:
 
@@ -297,8 +300,11 @@ Then run the fuzzer of the toolchain:
 bazel run @gcc_toolchain_x86_64//:afl-fuzz -- \
     -i "$PWD/seeds" \
     -o "$PWD/findings" \
-    -- "$PWD/bazel-bin/<path_to_your_fuzz_target>"
+    -- "$(realpath bazel-bin/<path_to_your_fuzz_target>)"
 ```
+
+`realpath` resolves the fuzz target before `bazel run` points `bazel-bin` at the outputs of its own
+configuration.
 
 `afl-fuzz` and its tools are built for the target architecture of each toolchain, since they run
 where the code under test runs. The dictionaries are in
@@ -332,6 +338,9 @@ The `aflplusplus_cmplog` flag builds the CMPLOG variant of a target, for `afl-fu
 ```shell
 bazel build --@gcc_toolchain//toolchain:aflplusplus_cmplog //<your_fuzz_target>
 ```
+
+Both flags build to the same path in `bazel-bin`, so copy the binary of one build before running
+the other.
 
 ### License
 

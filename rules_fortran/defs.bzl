@@ -107,14 +107,15 @@ def _fortran_binary_impl(ctx):
         action_name = ACTION_NAMES.fortran_link_executable,
         feature_configuration = feature_configuration,
     )
+    link_variables = cc_common.create_link_variables(
+        cc_toolchain = fortran_toolchain,
+        feature_configuration = feature_configuration,
+        user_link_flags = ctx.attr.linkopts,
+    )
     link_flags = cc_common.get_memory_inefficient_command_line(
         action_name = ACTION_NAMES.fortran_link_executable,
         feature_configuration = feature_configuration,
-        variables = cc_common.create_link_variables(
-            cc_toolchain = fortran_toolchain,
-            feature_configuration = feature_configuration,
-            user_link_flags = ctx.attr.linkopts,
-        ),
+        variables = link_variables,
     )
     output = ctx.actions.declare_file(ctx.attr.name + (".so" if ctx.attr.linkshared else ""))
     args = ctx.actions.args()
@@ -150,6 +151,11 @@ def _fortran_binary_impl(ctx):
     args.add("-Wl,--end-group")
     ctx.actions.run(
         arguments = [args],
+        env = cc_common.get_environment_variables(
+            action_name = ACTION_NAMES.fortran_link_executable,
+            feature_configuration = feature_configuration,
+            variables = link_variables,
+        ),
         executable = linker,
         inputs = depset(compilation_outputs.objects + deps_files),
         outputs = [output],
@@ -287,6 +293,7 @@ def _get_configuration(ctx):
         cc_toolchain = fortran_toolchain,
         ctx = ctx,
         requested_features = requested_features,
+        unsupported_features = ctx.disabled_features,
     )
     return (fortran_toolchain, feature_configuration)
 
@@ -365,6 +372,11 @@ def _compile(
         args.add(to_compile_item.source_file)
         actions.run(
             arguments = [args],
+            env = cc_common.get_environment_variables(
+                action_name = ACTION_NAMES.fortran_compile,
+                feature_configuration = feature_configuration,
+                variables = compile_variables,
+            ),
             executable = compiler,
             inputs = depset([to_compile_item.source_file] + includes_files + all_modules),
             outputs = [to_compile_item.output_file] + to_compile_item.module_files,
