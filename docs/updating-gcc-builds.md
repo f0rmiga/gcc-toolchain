@@ -61,8 +61,8 @@ adding or removing a version also means:
 - adding it to the `gcc_versions` matrix in
   [.github/workflows/default.yaml](../.github/workflows/default.yaml);
 - checking whether the tarball ships `bin/ld.lld`. GCC versions built without it cannot use the
-  `linker-lld` feature, and `//tests/lld` marks those versions incompatible so the test is skipped
-  rather than failing.
+  `linker-lld` feature, so mark those versions incompatible in `//tests/lld` for the test to be
+  skipped rather than failing.
 
 ## 4. Regenerate the docs
 
