@@ -342,6 +342,41 @@ bazel build --@gcc_toolchain//toolchain:aflplusplus_cmplog //<your_fuzz_target>
 Both flags build to the same path in `bazel-bin`, so copy the binary of one build before running
 the other.
 
+### Campaigns
+
+`aflplusplus_campaign` builds a fuzz target once per variant and runs one `afl-fuzz` for each, all
+in the same output directory:
+
+```bazel
+load("@gcc_toolchain//aflplusplus:defs.bzl", "aflplusplus_campaign")
+
+aflplusplus_campaign(
+    name = "my_campaign",
+    sanitizers = [
+        "asan",
+        "ubsan",
+    ],
+    secondaries = 4,
+    target = ":my_fuzz_target",
+)
+```
+
+```shell
+bazel run -c opt //:my_campaign -- -i "$PWD/seeds" -o "$PWD/findings"
+```
+
+The main instance fuzzes the plain variant and keeps the terminal. The others log to
+`findings/<instance>.log`: one with CMPLOG, one per sanitizer, and the secondaries, which fuzz the
+plain variant with a different power schedule each. The arguments go to every `afl-fuzz`, and those
+after a `--` go to the target. `afl-whatsup` summarizes the campaign:
+
+```shell
+bazel run @gcc_toolchain_x86_64//:afl-whatsup -- "$PWD/findings"
+```
+
+The variants are next to the campaign in `bazel-bin`, such as `my_campaign.plain` and
+`my_campaign.asan`, to replay what an instance found.
+
 ### License
 
 AFL++ is licensed under the AGPL-3.0, which matters if you distribute `afl-fuzz` or the

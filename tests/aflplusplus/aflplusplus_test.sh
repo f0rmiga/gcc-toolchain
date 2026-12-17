@@ -127,6 +127,47 @@ test_fuzzing() {
     echo "OK: afl-fuzz found the crash for '${name}'"
 }
 
+# Every instance of a campaign must fuzz in the same output directory, and only the CMPLOG one
+# finds the crash.
+test_campaign() {
+    local -r seeds="${TEST_TMPDIR}/campaign/seeds"
+    local -r findings="${TEST_TMPDIR}/campaign/findings"
+    local -r log="${TEST_TMPDIR}/campaign/main.log"
+    mkdir -p "${seeds}"
+    printf 'seed' >"${seeds}/seed"
+
+    # The campaign preloads the runtimes of its own sanitizers.
+    env --unset AFL_PRELOAD "${CAMPAIGN}" \
+        -i "${seeds}" \
+        -o "${findings}" \
+        -s 1 \
+        -t "${EXEC_TIMEOUT_MSECS}" \
+        -V "${FUZZ_TIMEOUT_SECS}" >"${log}" 2>&1 &
+    local -r campaign=$!
+
+    local instance
+    local missing="the instances"
+    while [[ -n "${missing}" ]] && kill -0 "${campaign}" 2>/dev/null; do
+        sleep 1
+        missing=
+        for instance in main cmplog asan ubsan secondary0; do
+            if [[ ! -f "${findings}/${instance}/fuzzer_stats" ]]; then
+                missing="the ${instance} instance"
+            fi
+        done
+        if [[ -z "$(find "${findings}/cmplog/crashes" -name 'id:*' -print -quit 2>/dev/null)" ]]; then
+            missing="the crash"
+        fi
+    done
+    kill "${campaign}" 2>/dev/null || true
+    wait "${campaign}" || true
+    if [[ -n "${missing}" ]]; then
+        cat "${log}" "${findings}"/*.log >&2 || true
+        fail "the campaign stopped without ${missing}"
+    fi
+    echo "OK: the campaign ran every instance and found the crash"
+}
+
 test_instrumentation "${STDIN_TARGET}"
 test_instrumentation "${PERSISTENT_TARGET}"
 test_persistent_mode "${PERSISTENT_TARGET}"
@@ -141,3 +182,4 @@ done
 test_fuzzing persistent "bug!" -- "${PERSISTENT_TARGET}"
 test_fuzzing harness "bug!" -- "${HARNESS_TARGET}"
 test_fuzzing cmplog "BGG!GCCAFL++" -c "${MAGIC_TARGET_CMPLOG}" -- "${MAGIC_TARGET}"
+test_campaign

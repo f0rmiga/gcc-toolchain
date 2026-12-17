@@ -41,6 +41,7 @@ _AFLPLUSPLUS_TARGET_PROGRAMS = [
     "afl-gotcpu",
     "afl-showmap",
     "afl-tmin",
+    "afl-whatsup",
 ]
 
 _TRIPLE_BINARY_PREFIXES = {
