@@ -43,6 +43,13 @@ cc_binary(
 )
 
 cc_binary(
+    name = "campaign_target",
+    srcs = ["campaign_target.c"],
+    tags = _FUZZING_ONLY_TAGS,
+    deps = [":fuzz_me"],
+)
+
+cc_binary(
     name = "persistent_target",
     srcs = ["persistent_target.c"],
     tags = _FUZZING_ONLY_TAGS,
@@ -140,7 +147,7 @@ aflplusplus_campaign(
         "ubsan",
     ],
     secondaries = 1,
-    target = ":magic_target",
+    target = ":campaign_target",
 )
 
 sh_test(

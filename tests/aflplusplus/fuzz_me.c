@@ -14,6 +14,7 @@
 
 #include "fuzz_me.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -45,5 +46,26 @@ void fuzz_me_magic(const uint8_t *data, size_t size)
     if (head == 0x21474742 && memcmp(data + sizeof(head), "GCCAFL++", 8) == 0)
     {
         abort();
+    }
+}
+
+void fuzz_me_sanitizers(const uint8_t *data, size_t size)
+{
+    if (size < 2)
+    {
+        return;
+    }
+    if (data[0] == 'a')
+    {
+        volatile size_t length = 8;
+        volatile uint8_t *buffer = malloc(length);
+        buffer[length] = data[1];
+        free((void *)buffer);
+    }
+    else if (data[0] == 'u')
+    {
+        volatile int value = INT_MAX;
+        value += data[1] | 1;
+        (void)value;
     }
 }

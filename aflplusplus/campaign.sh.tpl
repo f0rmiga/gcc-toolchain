@@ -20,10 +20,11 @@ set -o errexit -o nounset -o pipefail
 
 readonly RUNFILES="${RUNFILES_DIR:-$0.runfiles}"
 readonly AFL_FUZZ="${RUNFILES}/__afl_fuzz__"
-# The build of the target for each variant, and the runtimes of the sanitizers of that build.
-readonly -A TARGETS=(__targets__)
+# Each variant has runfiles of its own, with its build of the target.
+readonly CAMPAIGN="${RUNFILES}/__campaign__"
+readonly TARGET="__target__"
+# The sanitizers that get an instance, and their runtimes.
 readonly -A SANITIZER_RUNTIMES=(__sanitizer_runtimes__)
-readonly SANITIZERS=(__sanitizers__)
 readonly SECONDARIES=__secondaries__
 # One for each secondary, as AFL++ recommends.
 readonly POWER_SCHEDULES=(fast coe lin quad exploit rare explore)
@@ -66,19 +67,25 @@ start() {
             exec >"${output}/${name}.log" 2>&1
         fi
         # The machine may not have the runtimes of the sanitizers.
-        if [[ -n "${SANITIZER_RUNTIMES[${variant}]}" ]]; then
+        if [[ -n "${SANITIZER_RUNTIMES[${variant}]:-}" ]]; then
             export AFL_PRELOAD="${SANITIZER_RUNTIMES[${variant}]}${AFL_PRELOAD:+:${AFL_PRELOAD}}"
         fi
-        exec "${AFL_FUZZ}" "$@" "${options[@]}" -- "${TARGETS[${variant}]}" "${target_arguments[@]}"
+        # afl-fuzz only takes an abort for a crash, and has no defaults for the thread sanitizer.
+        if [[ "${variant}" == tsan ]]; then
+            export TSAN_OPTIONS="halt_on_error=1:abort_on_error=1${TSAN_OPTIONS:+:${TSAN_OPTIONS}}"
+        fi
+        export RUNFILES_DIR="${CAMPAIGN}.${variant}.runfiles"
+        unset RUNFILES_MANIFEST_FILE
+        exec "${AFL_FUZZ}" "$@" "${options[@]}" -- "${RUNFILES_DIR}/${TARGET}" "${target_arguments[@]}"
     ) &
     pids[${name}]=$!
 }
 
 start main plain -M main
-if [[ -n "${TARGETS[cmplog]:-}" ]]; then
-    start cmplog plain -S cmplog -c "${TARGETS[cmplog]}" -l 2AT
+if [[ "__cmplog__" == true ]]; then
+    start cmplog plain -S cmplog -c "${CAMPAIGN}.cmplog.runfiles/${TARGET}" -l 2AT
 fi
-for sanitizer in "${SANITIZERS[@]}"; do
+for sanitizer in "${!SANITIZER_RUNTIMES[@]}"; do
     start "${sanitizer}" "${sanitizer}" -S "${sanitizer}"
 done
 for ((i = 0; i < SECONDARIES; i++)); do

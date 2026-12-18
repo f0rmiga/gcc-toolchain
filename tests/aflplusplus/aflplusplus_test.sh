@@ -22,8 +22,8 @@ export AFL_NO_AFFINITY=1
 export AFL_NO_UI=1
 export AFL_SKIP_CPUFREQ=1
 
-# afl-fuzz refuses the options that the sanitizer configs set.
-unset ASAN_OPTIONS LSAN_OPTIONS MSAN_OPTIONS
+# With the options that the sanitizer configs set, afl-fuzz refuses to start or leaves its own out.
+unset ASAN_OPTIONS LSAN_OPTIONS MSAN_OPTIONS UBSAN_OPTIONS
 
 # The machine that runs the test may not have the runtime of the sanitizer that the targets are
 # built with.
@@ -127,8 +127,8 @@ test_fuzzing() {
     echo "OK: afl-fuzz found the crash for '${name}'"
 }
 
-# Every instance of a campaign must fuzz in the same output directory, and only the CMPLOG one
-# finds the crash.
+# Every instance of a campaign must fuzz in the same output directory, and the ones with CMPLOG or
+# a sanitizer must find the crash that only they can.
 test_campaign() {
     local -r seeds="${TEST_TMPDIR}/campaign/seeds"
     local -r findings="${TEST_TMPDIR}/campaign/findings"
@@ -155,9 +155,11 @@ test_campaign() {
                 missing="the ${instance} instance"
             fi
         done
-        if [[ -z "$(find "${findings}/cmplog/crashes" -name 'id:*' -print -quit 2>/dev/null)" ]]; then
-            missing="the crash"
-        fi
+        for instance in cmplog asan ubsan; do
+            if [[ -z "$(find "${findings}/${instance}/crashes" -name 'id:*' -print -quit 2>/dev/null)" ]]; then
+                missing="the crash of the ${instance} instance"
+            fi
+        done
     done
     kill "${campaign}" 2>/dev/null || true
     wait "${campaign}" || true
@@ -165,7 +167,7 @@ test_campaign() {
         cat "${log}" "${findings}"/*.log >&2 || true
         fail "the campaign stopped without ${missing}"
     fi
-    echo "OK: the campaign ran every instance and found the crash"
+    echo "OK: the campaign ran every instance and found the crashes"
 }
 
 test_instrumentation "${STDIN_TARGET}"

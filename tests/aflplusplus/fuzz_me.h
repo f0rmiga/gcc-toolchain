@@ -29,6 +29,10 @@ void fuzz_me(const uint8_t *data, size_t size);
 // to find.
 void fuzz_me_magic(const uint8_t *data, size_t size);
 
+// Overflows a heap buffer when the input starts with "a" and a signed integer
+// when it starts with "u". Neither crashes without its sanitizer.
+void fuzz_me_sanitizers(const uint8_t *data, size_t size);
+
 #ifdef __cplusplus
 }
 #endif
