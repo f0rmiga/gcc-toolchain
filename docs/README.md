@@ -375,7 +375,13 @@ bazel run @gcc_toolchain_x86_64//:afl-whatsup -- "$PWD/findings"
 ```
 
 The variants are next to the campaign in `bazel-bin`, such as `my_campaign.plain` and
-`my_campaign.asan`, to replay what an instance found.
+`my_campaign.asan`, to replay what an instance found. The campaign preloads the runtime of each
+sanitizer from the toolchain, and so can a replay:
+
+```shell
+libasan="$(bazel info execution_root)/$(bazel cquery --output=files @gcc_toolchain_x86_64//:libasan)"
+LD_PRELOAD="${libasan}" bazel-bin/my_campaign.asan < findings/asan/crashes/<crash>
+```
 
 ### License
 

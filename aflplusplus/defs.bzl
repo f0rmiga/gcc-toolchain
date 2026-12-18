@@ -61,6 +61,9 @@ def _runfiles_path(ctx, file):
         return file.short_path[len("../"):]
     return paths.join(ctx.workspace_name, file.short_path)
 
+def _bash_map(entries):
+    return " ".join(['[{}]="{}"'.format(key, value) for key, value in entries.items()])
+
 def _variant_runfiles(ctx, variant, target):
     """Returns the runfiles of a variant, in a tree of their own next to its binary."""
     info = target[DefaultInfo]
@@ -93,41 +96,36 @@ def _aflplusplus_campaign_impl(ctx):
     runtimes = {sanitizer: [] for sanitizer in ctx.attr.sanitizers}
     for runtime, sanitizer in ctx.attr.sanitizer_runtimes.items():
         if sanitizer in runtimes:
-            runtimes[sanitizer] = runtime[DefaultInfo].files.to_list()
+            runtimes[sanitizer].extend(runtime[DefaultInfo].files.to_list())
 
     runner = ctx.actions.declare_file(ctx.label.name)
     binaries = []
+    targets = {}
     files = [ctx.executable.afl_fuzz] + [file for libraries in runtimes.values() for file in libraries]
     for variant, target in ctx.split_attr.target.items():
+        executable = target[DefaultInfo].files_to_run.executable
+        targets[variant] = _runfiles_path(ctx, executable)
+
         # For replaying what an instance found.
         binary = ctx.actions.declare_file("{}.{}".format(ctx.label.name, variant))
-        ctx.actions.symlink(
-            output = binary,
-            target_file = target[DefaultInfo].files_to_run.executable,
-            is_executable = True,
-        )
+        ctx.actions.symlink(output = binary, target_file = executable, is_executable = True)
         binaries.append(binary)
 
         # The variants have the same paths in their runfiles.
         files.extend(_variant_runfiles(ctx, variant, target))
 
-    plain = ctx.split_attr.target["plain"][DefaultInfo].files_to_run.executable
     ctx.actions.expand_template(
         template = ctx.file._runner_template,
         output = runner,
         substitutions = {
             "__afl_fuzz__": _runfiles_path(ctx, ctx.executable.afl_fuzz),
             "__campaign__": _runfiles_path(ctx, runner),
-            "__cmplog__": str(ctx.attr.cmplog).lower(),
-            "__sanitizer_runtimes__": " ".join([
-                '[{}]="{}"'.format(
-                    sanitizer,
-                    ":".join(["${RUNFILES}/" + _runfiles_path(ctx, file) for file in libraries]),
-                )
+            "__sanitizer_runtimes__": _bash_map({
+                sanitizer: ":".join(["${RUNFILES_DIR}/" + _runfiles_path(ctx, file) for file in libraries])
                 for sanitizer, libraries in runtimes.items()
-            ]),
+            }),
             "__secondaries__": str(ctx.attr.secondaries),
-            "__target__": _runfiles_path(ctx, plain),
+            "__targets__": _bash_map(targets),
         },
         is_executable = True,
     )
@@ -191,20 +189,24 @@ def aflplusplus_campaign(
         secondaries: The number of extra instances that fuzz the plain variant.
         **kwargs: The common attributes of the rules.
     """
-    _aflplusplus_campaign(
-        name = name,
-        afl_fuzz = afl_fuzz or select({
+    if afl_fuzz == None:
+        afl_fuzz = select({
             "@platforms//cpu:{}".format(arch): "@gcc_toolchain_{}//:afl-fuzz".format(arch)
             for arch in _ARCHS
-        }),
-        cmplog = cmplog,
-        sanitizer_runtimes = sanitizer_runtimes or select({
+        })
+    if sanitizer_runtimes == None:
+        sanitizer_runtimes = select({
             "@platforms//cpu:{}".format(arch): {
                 "@gcc_toolchain_{}//:lib{}".format(arch, sanitizer): sanitizer
                 for sanitizer in _SANITIZERS
             }
             for arch in _ARCHS
-        }),
+        })
+    _aflplusplus_campaign(
+        name = name,
+        afl_fuzz = afl_fuzz,
+        cmplog = cmplog,
+        sanitizer_runtimes = sanitizer_runtimes,
         sanitizers = sanitizers,
         secondaries = secondaries,
         target = target,

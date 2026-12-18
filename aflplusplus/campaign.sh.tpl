@@ -18,11 +18,14 @@
 
 set -o errexit -o nounset -o pipefail
 
-readonly RUNFILES="${RUNFILES_DIR:-$0.runfiles}"
-readonly AFL_FUZZ="${RUNFILES}/__afl_fuzz__"
+# afl-fuzz has the runfiles of the campaign.
+RUNFILES_DIR="$(realpath --no-symlinks "${RUNFILES_DIR:-$0.runfiles}")"
+export RUNFILES_DIR
+unset RUNFILES_MANIFEST_FILE
+readonly AFL_FUZZ="${RUNFILES_DIR}/__afl_fuzz__"
 # Each variant has runfiles of its own, with its build of the target.
-readonly CAMPAIGN="${RUNFILES}/__campaign__"
-readonly TARGET="__target__"
+readonly CAMPAIGN="${RUNFILES_DIR}/__campaign__"
+readonly -A TARGETS=(__targets__)
 # The sanitizers that get an instance, and their runtimes.
 readonly -A SANITIZER_RUNTIMES=(__sanitizer_runtimes__)
 readonly SECONDARIES=__secondaries__
@@ -74,16 +77,18 @@ start() {
         if [[ "${variant}" == tsan ]]; then
             export TSAN_OPTIONS="halt_on_error=1:abort_on_error=1${TSAN_OPTIONS:+:${TSAN_OPTIONS}}"
         fi
-        export RUNFILES_DIR="${CAMPAIGN}.${variant}.runfiles"
-        unset RUNFILES_MANIFEST_FILE
-        exec "${AFL_FUZZ}" "$@" "${options[@]}" -- "${RUNFILES_DIR}/${TARGET}" "${target_arguments[@]}"
+        # The target has the runfiles of its variant.
+        local -r runfiles="${CAMPAIGN}.${variant}.runfiles"
+        export AFL_TARGET_ENV="RUNFILES_DIR='${runfiles}'${AFL_TARGET_ENV:+ ${AFL_TARGET_ENV}}"
+        exec "${AFL_FUZZ}" "$@" "${options[@]}" -- \
+            "${runfiles}/${TARGETS[${variant}]}" "${target_arguments[@]}"
     ) &
     pids[${name}]=$!
 }
 
 start main plain -M main
-if [[ "__cmplog__" == true ]]; then
-    start cmplog plain -S cmplog -c "${CAMPAIGN}.cmplog.runfiles/${TARGET}" -l 2AT
+if [[ -n "${TARGETS[cmplog]:-}" ]]; then
+    start cmplog plain -S cmplog -c "${CAMPAIGN}.cmplog.runfiles/${TARGETS[cmplog]}" -l 2AT
 fi
 for sanitizer in "${!SANITIZER_RUNTIMES[@]}"; do
     start "${sanitizer}" "${sanitizer}" -S "${sanitizer}"
