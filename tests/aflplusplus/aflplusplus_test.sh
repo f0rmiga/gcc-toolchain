@@ -99,7 +99,7 @@ test_fuzzing() {
 
     local -r seeds="${TEST_TMPDIR}/${name}/seeds"
     local -r findings="${TEST_TMPDIR}/${name}/findings"
-    mkdir -p "${seeds}"
+    mkdir --parents "${seeds}"
     printf 'seed' >"${seeds}/seed"
 
     # With the default execution timeout, crashes are filed as hangs on the
@@ -121,8 +121,8 @@ test_fuzzing() {
         cat "${TEST_TMPDIR}/${name}/afl-fuzz.log" >&2
         fail "afl-fuzz found no crash for '${name}' in ${FUZZ_TIMEOUT_SECS}s"
     fi
-    if [[ "$(head -c "${#crash_prefix}" "${crash}")" != "${crash_prefix}" ]]; then
-        fail "the crash found for '${name}' is not the expected one: $(head -c 64 "${crash}" | od -c)"
+    if [[ "$(head --bytes "${#crash_prefix}" "${crash}")" != "${crash_prefix}" ]]; then
+        fail "the crash found for '${name}' is not the expected one: $(head --bytes 64 "${crash}" | od --format c)"
     fi
     echo "OK: afl-fuzz found the crash for '${name}'"
 }
@@ -133,7 +133,7 @@ test_campaign() {
     local -r seeds="${TEST_TMPDIR}/campaign/seeds"
     local -r findings="${TEST_TMPDIR}/campaign/findings"
     local -r log="${TEST_TMPDIR}/campaign/main.log"
-    mkdir -p "${seeds}"
+    mkdir --parents "${seeds}"
     printf 'seed' >"${seeds}/seed"
 
     # The campaign preloads the runtimes of its own sanitizers.

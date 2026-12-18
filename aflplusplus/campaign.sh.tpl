@@ -43,7 +43,7 @@ if [[ -z "${output}" ]]; then
     >&2 echo "usage: $(basename "$0") -i <seeds> -o <output> [<afl-fuzz options>] [-- <target arguments>]"
     exit 1
 fi
-mkdir -p "${output}"
+mkdir --parents "${output}"
 
 declare -A pids
 
