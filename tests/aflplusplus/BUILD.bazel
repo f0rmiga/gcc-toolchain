@@ -1,0 +1,200 @@
+# Copyright (c) Thulio Ferraz Assis 2026
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//aflplusplus:defs.bzl", "aflplusplus_campaign")
+load("//rules_cc:defs.bzl", "cc_binary", "cc_library")
+load("//rules_fortran:defs.bzl", "fortran_binary")
+load(":defs.bzl", "aflplusplus_binary", "exec_binary")
+
+# The harness only links with the AFL++ runtime.
+_FUZZING_ONLY_TAGS = ["manual"]
+
+cc_library(
+    name = "fuzz_me",
+    srcs = ["fuzz_me.c"],
+    hdrs = ["fuzz_me.h"],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+cc_binary(
+    name = "stdin_target",
+    srcs = ["stdin_target.c"],
+    tags = _FUZZING_ONLY_TAGS,
+    deps = [":fuzz_me"],
+)
+
+cc_binary(
+    name = "magic_target",
+    srcs = ["magic_target.c"],
+    tags = _FUZZING_ONLY_TAGS,
+    deps = [":fuzz_me"],
+)
+
+cc_binary(
+    name = "campaign_target",
+    srcs = ["campaign_target.c"],
+    tags = _FUZZING_ONLY_TAGS,
+    deps = [":fuzz_me"],
+)
+
+cc_binary(
+    name = "persistent_target",
+    srcs = ["persistent_target.c"],
+    tags = _FUZZING_ONLY_TAGS,
+    deps = [":fuzz_me"],
+)
+
+cc_binary(
+    name = "harness_target",
+    srcs = ["harness_target.cc"],
+    tags = _FUZZING_ONLY_TAGS,
+    deps = [":fuzz_me"] + select({
+        "//platforms/config:aarch64_linux": ["@gcc_toolchain_aarch64//:aflplusplus_driver"],
+        "//platforms/config:armv7_linux": ["@gcc_toolchain_armv7//:aflplusplus_driver"],
+        "//platforms/config:x86_64_linux": ["@gcc_toolchain_x86_64//:aflplusplus_driver"],
+    }),
+)
+
+fortran_binary(
+    name = "fortran_target",
+    srcs = ["fortran_target.f90"],
+    # The remote executors do not have libgfortran.
+    features = ["static_libgfortran"],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+# Features do not reach the dependencies, so these compile fuzz_me themselves.
+_STANDALONE_SRCS = [
+    "fuzz_me.c",
+    "fuzz_me.h",
+    "stdin_target.c",
+]
+
+cc_binary(
+    name = "explicit_target",
+    srcs = _STANDALONE_SRCS,
+    features = ["aflplusplus"],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+exec_binary(
+    name = "exec_target",
+    binary = ":explicit_target",
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+cc_binary(
+    name = "excluded_target",
+    srcs = _STANDALONE_SRCS,
+    features = ["-aflplusplus"],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+fortran_binary(
+    name = "fortran_excluded_target",
+    srcs = ["fortran_target.f90"],
+    features = [
+        "-aflplusplus",
+        "static_libgfortran",
+    ],
+    tags = _FUZZING_ONLY_TAGS,
+)
+
+[
+    aflplusplus_binary(
+        name = target + "_instrumented",
+        binary = ":" + target,
+    )
+    for target in [
+        "fortran_target",
+        "harness_target",
+        "magic_target",
+        "persistent_target",
+        "stdin_target",
+    ]
+]
+
+[
+    aflplusplus_binary(
+        name = target + "_cmplog",
+        binary = ":" + target,
+        cmplog = True,
+    )
+    for target in [
+        "excluded_target",
+        "exec_target",
+        "fortran_excluded_target",
+        "magic_target",
+    ]
+]
+
+aflplusplus_campaign(
+    name = "campaign",
+    sanitizers = [
+        "asan",
+        "ubsan",
+    ],
+    secondaries = 1,
+    target = ":campaign_target",
+)
+
+sh_test(
+    name = "aflplusplus_test",
+    timeout = "long",
+    srcs = ["aflplusplus_test.sh"],
+    data = [
+        ":campaign",
+        ":excluded_target_cmplog",
+        ":exec_target_cmplog",
+        ":explicit_target",
+        ":fortran_excluded_target_cmplog",
+        ":fortran_target_instrumented",
+        ":harness_target_instrumented",
+        ":magic_target_cmplog",
+        ":magic_target_instrumented",
+        ":persistent_target_instrumented",
+        ":stdin_target_instrumented",
+        "@gcc_toolchain_x86_64//:afl-fuzz",
+        "@gcc_toolchain_x86_64//:afl-showmap",
+        "@gcc_toolchain_x86_64//:libasan",
+        "@gcc_toolchain_x86_64//:liblsan",
+        "@gcc_toolchain_x86_64//:libtsan",
+        "@gcc_toolchain_x86_64//:libubsan",
+    ],
+    # The AFL++ tools warn about the AFL_ variables that they do not know.
+    env = {
+        "CAMPAIGN": "$(rootpath :campaign)",
+        "EXPLICIT_TARGET": "$(rootpath :explicit_target)",
+        "FORTRAN_TARGET": "$(rootpath :fortran_target_instrumented)",
+        "HARNESS_TARGET": "$(rootpath :harness_target_instrumented)",
+        "MAGIC_TARGET": "$(rootpath :magic_target_instrumented)",
+        "MAGIC_TARGET_CMPLOG": "$(rootpath :magic_target_cmplog)",
+        "NOT_INSTRUMENTED_TARGETS": " ".join([
+            "$(rootpath :excluded_target_cmplog)",
+            "$(rootpath :exec_target_cmplog)",
+            "$(rootpath :fortran_excluded_target_cmplog)",
+        ]),
+        "PERSISTENT_TARGET": "$(rootpath :persistent_target_instrumented)",
+        "SANITIZER_RUNTIMES": " ".join([
+            "$(rootpath @gcc_toolchain_x86_64//:libasan)",
+            "$(rootpath @gcc_toolchain_x86_64//:liblsan)",
+            "$(rootpath @gcc_toolchain_x86_64//:libtsan)",
+            "$(rootpath @gcc_toolchain_x86_64//:libubsan)",
+        ]),
+        "STDIN_TARGET": "$(rootpath :stdin_target_instrumented)",
+        "TOOL_AFL_FUZZ": "$(rootpath @gcc_toolchain_x86_64//:afl-fuzz)",
+        "TOOL_AFL_SHOWMAP": "$(rootpath @gcc_toolchain_x86_64//:afl-showmap)",
+    },
+)

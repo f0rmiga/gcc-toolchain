@@ -13,6 +13,7 @@ performance and portability. You can find the comprehensive documentation under 
 - **Sanitizers**: Built-in support for AddressSanitizer, LeakSanitizer, ThreadSanitizer,
   and UndefinedBehaviorSanitizer.
 - **Linker Choice**: Use the default GNU BFD linker or opt into LLVM's `lld` via the `linker-lld` feature.
+- **Fuzzing**: Ships AFL++ and instruments C, C++ and Fortran code for it via the `aflplusplus` flag.
 - **Remote Execution**: Ready for use with Bazel Remote Build Execution (RBE).
 
 ## Why Use a Hermetic Toolchain?
@@ -42,6 +43,7 @@ The toolchain has been optimized to reduce size and improve build performance th
 
 * **First-party Code**: Your repository contains C/C++/Fortran code.
 * **Sanitizer Testing**: Need to run sanitizers (asan, lsan, tsan, ubsan) on your code.
+* **Fuzzing**: Need to fuzz your code with AFL++ without installing a second toolchain.
 * **Cross-compilation**: Build for Linux armv7 or aarch64 from x86_64.
 * **Portability**: Create binaries compatible with any Linux distribution.
 * **Reproducibility**: Ensure consistent builds across development and CI environments.

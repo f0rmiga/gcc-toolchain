@@ -287,6 +287,7 @@ def _get_configuration(ctx):
         cc_toolchain = fortran_toolchain,
         ctx = ctx,
         requested_features = requested_features,
+        unsupported_features = ctx.disabled_features,
     )
     return (fortran_toolchain, feature_configuration)
 

@@ -278,6 +278,116 @@ Then run:
 bazel run --config ubsan //<your_binary>
 ```
 
+## Fuzzing with AFL++
+
+The toolchain ships [AFL++](https://aflplus.plus/). The `aflplusplus` flag makes it compile and
+link through `afl-cc`, which instruments C, C++ and Fortran code. `afl-cc` leaves the optimization
+flags to the build, so prefer `-c opt`:
+
+```shell
+bazel build -c opt --@gcc_toolchain//toolchain:aflplusplus //<your_fuzz_target>
+```
+
+To instrument a target whatever the flags of the build, give it the `aflplusplus` feature instead.
+To leave one out, give it `-aflplusplus`. A feature only applies to the target that has it: the
+libraries of a fuzz target need `aflplusplus` as well to be instrumented, and a binary that links
+instrumented libraries needs it for the runtime of AFL++. The tools that the build runs are never
+instrumented.
+
+Then run the fuzzer of the toolchain:
+
+```shell
+bazel run @gcc_toolchain_x86_64//:afl-fuzz -- \
+    -i "$PWD/seeds" \
+    -o "$PWD/findings" \
+    -- "$(realpath bazel-bin/<path_to_your_fuzz_target>)"
+```
+
+`realpath` resolves the fuzz target before `bazel run` points `bazel-bin` at the outputs of its own
+configuration.
+
+`afl-fuzz` and its tools are built for the target architecture of each toolchain, since they run
+where the code under test runs. The dictionaries are in
+`@gcc_toolchain_x86_64//:aflplusplus_dictionaries`.
+
+### libFuzzer harnesses
+
+Link the targets that define `LLVMFuzzerTestOneInput` with the `aflplusplus_driver` of the
+toolchain that builds them, or with `linkopts = ["-fsanitize=fuzzer"]`:
+
+```bazel
+cc_binary(
+    name = "my_fuzz_target",
+    srcs = ["my_fuzz_target.cc"],
+    deps = ["@gcc_toolchain_x86_64//:aflplusplus_driver"],
+)
+```
+
+### Sanitizers
+
+Combine the flag with the config of a sanitizer:
+
+```shell
+bazel build --@gcc_toolchain//toolchain:aflplusplus --config asan //<your_fuzz_target>
+```
+
+### CMPLOG
+
+The `aflplusplus_cmplog` flag builds the CMPLOG variant of a target, for `afl-fuzz -c`:
+
+```shell
+bazel build --@gcc_toolchain//toolchain:aflplusplus_cmplog //<your_fuzz_target>
+```
+
+Both flags build to the same path in `bazel-bin`, so copy the binary of one build before running
+the other.
+
+### Campaigns
+
+`aflplusplus_campaign` builds a fuzz target once per variant and runs one `afl-fuzz` for each, all
+in the same output directory:
+
+```bazel
+load("@gcc_toolchain//aflplusplus:defs.bzl", "aflplusplus_campaign")
+
+aflplusplus_campaign(
+    name = "my_campaign",
+    sanitizers = [
+        "asan",
+        "ubsan",
+    ],
+    secondaries = 4,
+    target = ":my_fuzz_target",
+)
+```
+
+```shell
+bazel run -c opt //:my_campaign -- -i "$PWD/seeds" -o "$PWD/findings"
+```
+
+The main instance fuzzes the plain variant and keeps the terminal. The others log to
+`findings/<instance>.log`: one with CMPLOG, one per sanitizer, and the secondaries, which fuzz the
+plain variant with a different power schedule each. The arguments go to every `afl-fuzz`, and those
+after a `--` go to the target. `afl-whatsup` summarizes the campaign:
+
+```shell
+bazel run @gcc_toolchain_x86_64//:afl-whatsup -- "$PWD/findings"
+```
+
+The variants are next to the campaign in `bazel-bin`, such as `my_campaign.plain` and
+`my_campaign.asan`, to replay what an instance found. The campaign preloads the runtime of each
+sanitizer from the toolchain, and so can a replay:
+
+```shell
+libasan="$(bazel info execution_root)/$(bazel cquery --output=files @gcc_toolchain_x86_64//:libasan)"
+LD_PRELOAD="${libasan}" bazel-bin/my_campaign.asan < findings/asan/crashes/<crash>
+```
+
+### License
+
+AFL++ is licensed under the AGPL-3.0, which matters if you distribute `afl-fuzz` or the
+instrumented binaries. The license texts are in `share/doc/afl` of the toolchain.
+
 ## Troubleshooting
 
 ### Getting Help

@@ -25,6 +25,25 @@ load("@bazel_tools//tools/build_defs/repo:utils.bzl", "read_user_netrc", "use_ne
 
 _AUTO_BINARY_PREFIX = "auto"
 
+_AFLPLUSPLUS_HELPER_PATH = "lib/afl"
+
+# The name afl-cc is called by for each compiler, and the variable that tells it which one to run.
+_AFLPLUSPLUS_COMPILERS = {
+    "g++": struct(afl_cc = "afl-g++-fast", compiler_variable = "AFL_CXX"),
+    "gcc": struct(afl_cc = "afl-gcc-fast", compiler_variable = "AFL_CC"),
+    "gfortran": struct(afl_cc = "afl-gcc-fast", compiler_variable = "AFL_CC"),
+}
+
+_AFLPLUSPLUS_TARGET_PROGRAMS = [
+    "afl-analyze",
+    "afl-cmin",
+    "afl-fuzz",
+    "afl-gotcpu",
+    "afl-showmap",
+    "afl-tmin",
+    "afl-whatsup",
+]
+
 _TRIPLE_BINARY_PREFIXES = {
     "aarch64": "aarch64-linux-",
     "armv7": "arm-linux-gnueabihf-",
@@ -83,7 +102,11 @@ def _gcc_toolchain_impl(rctx):
     if binary_prefix == _AUTO_BINARY_PREFIX:
         binary_prefix = _detect_binary_prefix(rctx, target_arch)
     tool_paths = _render_tool_paths(rctx, toolchain_root, binary_prefix)
-    rctx.file("tool_paths.bzl", "tool_paths = {}".format(str(tool_paths)))
+    aflplusplus_tool_paths = _render_aflplusplus_tool_paths(rctx, toolchain_root)
+    rctx.file("tool_paths.bzl", "tool_paths = {}\n\naflplusplus_tool_paths = {}\n".format(
+        str(tool_paths),
+        str(aflplusplus_tool_paths),
+    ))
 
     include_prefix = None
     if target_arch == ARCHS.aarch64:
@@ -262,6 +285,13 @@ def _gcc_toolchain_impl(rctx):
         extra_fflags = _format_flags(extra_fflags) if rctx.attr.enable_fortran else [],
         extra_ldflags = _format_flags(extra_ldflags),
         extra_asmflags = _format_flags(extra_asmflags),
+
+        # AFL++
+        aflplusplus_cmplog_enabled_setting = str(rctx.attr._aflplusplus_cmplog_enabled_setting),
+        aflplusplus_enabled_setting = str(rctx.attr._aflplusplus_enabled_setting),
+        aflplusplus_helper_path = _AFLPLUSPLUS_HELPER_PATH,
+        aflplusplus_target_programs = _AFLPLUSPLUS_TARGET_PROGRAMS,
+        exec_configuration_setting = str(rctx.attr._exec_configuration_setting),
 
         # Features
         extra_enabled_features = [str(feature_label) for feature_label in rctx.attr.extra_enabled_features],
@@ -523,6 +553,18 @@ _TOOLCHAIN_DECLARATION_ATTRS = {
 }
 
 _PRIVATE_ATTRS = {
+    "_aflplusplus_cmplog_enabled_setting": attr.label(
+        default = Label("//toolchain:aflplusplus_cmplog_enabled"),
+    ),
+    "_aflplusplus_enabled_setting": attr.label(
+        default = Label("//toolchain:aflplusplus_enabled"),
+    ),
+    "_aflplusplus_wrapper_sh_template": attr.label(
+        default = Label("//toolchain:aflplusplus_wrapper.sh.tpl"),
+    ),
+    "_exec_configuration_setting": attr.label(
+        default = Label("//toolchain:exec_configuration"),
+    ),
     "_wrapper_sh_template": attr.label(
         default = Label("//toolchain:wrapper.sh.tpl"),
     ),
@@ -756,6 +798,27 @@ def _render_tool_paths(rctx, path_prefix, binary_prefix):
         tool_paths[name] = wrapped_tool_path
     return tool_paths
 
+def _render_aflplusplus_tool_paths(rctx, path_prefix):
+    tool_paths = {}
+    for compiler, afl_cc in _AFLPLUSPLUS_COMPILERS.items():
+        for cmplog in [False, True]:
+            name = "aflplusplus-{}{}".format("cmplog-" if cmplog else "", compiler)
+            wrapped_tool_path = paths.join("xbin", name)
+            rctx.template(
+                wrapped_tool_path,
+                rctx.attr._aflplusplus_wrapper_sh_template,
+                substitutions = {
+                    "__afl_cc__": paths.join(path_prefix, "bin", afl_cc.afl_cc),
+                    "__afl_path__": paths.join(path_prefix, _AFLPLUSPLUS_HELPER_PATH),
+                    "__cmplog__": "true" if cmplog else "false",
+                    "__compiler__": paths.join(path_prefix, "xbin", compiler),
+                    "__compiler_variable__": afl_cc.compiler_variable,
+                },
+                executable = True,
+            )
+            tool_paths[name] = wrapped_tool_path
+    return tool_paths
+
 def gcc_declare_toolchain(
         name,
         target_arch,
@@ -893,8 +956,11 @@ ARCHS = struct(
 
 # The public targets of a toolchain repository, aliased by the hub so that they track the GCC
 # version selected by the flag.
-_HUB_ALIASED_TARGETS = [
-    "_cc_toolchain",
+_HUB_ALIASED_TARGETS = ["_cc_toolchain"] + _AFLPLUSPLUS_TARGET_PROGRAMS + [
+    "aflplusplus_compiler_files",
+    "aflplusplus_dictionaries",
+    "aflplusplus_driver",
+    "aflplusplus_linker_files",
     "all_files",
     "ar",
     "ar_files",
@@ -961,10 +1027,11 @@ toolchain(
 )'''
 
 _TOOLCHAIN_BUILD_FILE_CONTENT = """\
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
 load("@rules_cc//cc:defs.bzl", "cc_toolchain", "cc_library")
 load("@{gcc_toolchain_workspace_name}//toolchain:cc_toolchain_config.bzl", "cc_toolchain_config")
 {fortran_load}
-load("//:tool_paths.bzl", "tool_paths")
+load("//:tool_paths.bzl", "aflplusplus_tool_paths", "tool_paths")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -988,8 +1055,21 @@ cc_toolchain(
 
 cc_toolchain_config(
     name = "cc_toolchain_config",
+    aflplusplus_cmplog_enabled = select({{
+        "{aflplusplus_cmplog_enabled_setting}": True,
+        "//conditions:default": False,
+    }}),
+    aflplusplus_enabled = select({{
+        "{aflplusplus_enabled_setting}": True,
+        "//conditions:default": False,
+    }}),
+    aflplusplus_tool_paths = aflplusplus_tool_paths,
     cxx_builtin_include_directories = {cxx_builtin_include_directories},
     enable_fortran = {enable_fortran},
+    exec_configuration = select({{
+        "{exec_configuration_setting}": True,
+        "//conditions:default": False,
+    }}),
     extra_cflags = {extra_cflags},
     extra_cxxflags = {extra_cxxflags},
     extra_fflags = {extra_fflags},
@@ -1017,6 +1097,7 @@ filegroup(
 filegroup(
     name = "compiler_files",
     srcs = [
+        ":aflplusplus_compiler_files",
         ":as_files",
         ":gcc",
         ":include",
@@ -1027,6 +1108,7 @@ filegroup(
 filegroup(
     name = "linker_files",
     srcs = [
+        ":aflplusplus_linker_files",
         ":ar",
         ":gcc",
         ":lib",
@@ -1112,6 +1194,62 @@ filegroup(
         "lib/libmpfr.so*",
 {fortran_specs}
     ], allow_empty=True),
+    visibility = ["//visibility:public"],
+)
+
+# AFL++. The globs may be empty: the older archives do not ship it.
+filegroup(
+    name = "aflplusplus_compiler_files",
+    srcs = glob(
+        [
+            "bin/afl-*",
+            "{aflplusplus_helper_path}/*.so",
+            "{aflplusplus_helper_path}/afl-compiler-rt*.o",
+            "xbin/aflplusplus-*",
+        ],
+        allow_empty = True,
+    ),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "aflplusplus_linker_files",
+    srcs = [":aflplusplus_compiler_files"] + glob(
+        [
+            "{aflplusplus_helper_path}/dynamic_list.txt",
+            "{aflplusplus_helper_path}/libAFLDriver.a",
+        ],
+        allow_empty = True,
+    ),
+    visibility = ["//visibility:public"],
+)
+
+# The main() of the libFuzzer harnesses.
+cc_library(
+    name = "aflplusplus_driver",
+    srcs = ["{aflplusplus_helper_path}/libAFLDriver.a"],
+    visibility = ["//visibility:public"],
+)
+
+# Built for the target platform, where the fuzzing runs.
+[
+    native_binary(
+        name = program,
+        src = "sysroot/usr/bin/" + program,
+        out = program,
+        # Before AFL++ 5.0, afl-cmin is a script that runs the afl-showmap next to it.
+        data = [":afl-showmap"] if program == "afl-cmin" else [],
+        visibility = ["//visibility:public"],
+    )
+    for program in {aflplusplus_target_programs}
+]
+
+filegroup(
+    name = "aflplusplus_dictionaries",
+    srcs = glob(
+        ["sysroot/usr/share/afl/dictionaries/**"],
+        allow_empty = True,
+    ),
     visibility = ["//visibility:public"],
 )
 

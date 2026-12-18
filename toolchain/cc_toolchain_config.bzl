@@ -22,7 +22,10 @@ load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load(
     "@rules_cc//cc:cc_toolchain_config_lib.bzl",
     "action_config",
+    "env_entry",
+    "env_set",
     "feature",
+    "feature_set",
     "flag_group",
     "flag_set",
     "tool",
@@ -82,6 +85,88 @@ base_link_actions = [
     ACTION_NAMES.cpp_link_nodeps_dynamic_library,
 ]
 
+# What the action configs of Bazel imply, for the ones of this toolchain that replace them.
+compile_action_implies = [
+    "legacy_compile_flags",
+    "user_compile_flags",
+    "sysroot",
+    "unfiltered_compile_flags",
+    "compiler_input_flags",
+    "compiler_output_flags",
+]
+
+link_executable_action_implies = [
+    "strip_debug_symbols",
+    "linkstamps",
+    "output_execpath_flags",
+    "runtime_library_search_directories",
+    "library_search_directories",
+    "libraries_to_link",
+    "force_pic_flags",
+    "user_link_flags",
+    "legacy_link_flags",
+    "linker_param_file",
+    "fission_support",
+    "sysroot",
+]
+
+link_dynamic_library_action_implies = [
+    "build_interface_libraries",
+    "dynamic_library_linker_tool",
+    "strip_debug_symbols",
+    "shared_flag",
+    "linkstamps",
+    "output_execpath_flags",
+    "runtime_library_search_directories",
+    "library_search_directories",
+    "libraries_to_link",
+    "user_link_flags",
+    "legacy_link_flags",
+    "linker_param_file",
+    "fission_support",
+    "sysroot",
+]
+
+# The actions that run through afl-cc with the AFL++ features. afl-cc only defines its macros for
+# C++ when it runs g++.
+aflplusplus_actions = [
+    struct(
+        action_names = [ACTION_NAMES.c_compile],
+        aflplusplus_compiler = "gcc",
+        implies = compile_action_implies,
+    ),
+    struct(
+        action_names = [
+            ACTION_NAMES.cpp_compile,
+            ACTION_NAMES.linkstamp_compile,
+            ACTION_NAMES.cpp_header_parsing,
+            ACTION_NAMES.cpp_module_compile,
+            ACTION_NAMES.cpp_module_codegen,
+        ],
+        aflplusplus_compiler = "g++",
+        implies = compile_action_implies,
+    ),
+    struct(
+        action_names = [ACTION_NAMES.cpp_link_executable],
+        aflplusplus_compiler = "gcc",
+        implies = link_executable_action_implies,
+    ),
+    struct(
+        action_names = [
+            ACTION_NAMES.cpp_link_dynamic_library,
+            ACTION_NAMES.cpp_link_nodeps_dynamic_library,
+        ],
+        aflplusplus_compiler = "gcc",
+        implies = link_dynamic_library_action_implies,
+    ),
+]
+
+aflplusplus_action_names = [
+    action_name
+    for actions in aflplusplus_actions
+    for action_name in actions.action_names
+]
+
 lto_index_actions = [
     ACTION_NAMES.lto_index_for_executable,
     ACTION_NAMES.lto_index_for_dynamic_library,
@@ -93,6 +178,23 @@ def _base_only(base, *_):
 
 def _base_and_fortran(base, *fortran):
     return base + list(fortran)
+
+def _compiler_tools(compiler, aflplusplus_compiler, tool_paths, aflplusplus_tool_paths):
+    tools = [tool(path = tool_paths[compiler])]
+    if not aflplusplus_tool_paths:
+        return tools
+
+    # Bazel takes the first tool whose features are all enabled.
+    return [
+        tool(
+            path = aflplusplus_tool_paths["aflplusplus-cmplog-" + aflplusplus_compiler],
+            with_features = [with_feature_set(features = ["aflplusplus-cmplog"])],
+        ),
+        tool(
+            path = aflplusplus_tool_paths["aflplusplus-" + aflplusplus_compiler],
+            with_features = [with_feature_set(features = ["aflplusplus"])],
+        ),
+    ] + tools
 
 def _impl(ctx):
     cxx_builtin_include_directories = ctx.attr.cxx_builtin_include_directories
@@ -107,7 +209,23 @@ def _impl(ctx):
     extra_known_features = ctx.attr.extra_known_features
     extra_enabled_features = ctx.attr.extra_enabled_features
 
-    action_configs = []
+    # The tools of the build are not what is being fuzzed, so their toolchain has no AFL++.
+    aflplusplus_tool_paths = {} if ctx.attr.exec_configuration else ctx.attr.aflplusplus_tool_paths
+
+    action_configs = [
+        action_config(
+            action_name = action_name,
+            implies = actions.implies,
+            tools = _compiler_tools(
+                "gcc",
+                actions.aflplusplus_compiler,
+                tool_paths,
+                aflplusplus_tool_paths,
+            ),
+        )
+        for actions in aflplusplus_actions
+        for action_name in actions.action_names
+    ]
 
     action_configs.append(action_config(
         action_name = "objcopy_embed_data",
@@ -257,13 +375,13 @@ def _impl(ctx):
         action_configs.append(action_config(
             action_name = FORTRAN_ACTION_NAMES.fortran_compile,
             enabled = True,
-            tools = [tool(path = tool_paths.get("gfortran"))],
+            tools = _compiler_tools("gfortran", "gfortran", tool_paths, aflplusplus_tool_paths),
         ))
 
         action_configs.append(action_config(
             action_name = FORTRAN_ACTION_NAMES.fortran_link_executable,
             enabled = True,
-            tools = [tool(path = tool_paths.get("gfortran"))],
+            tools = _compiler_tools("gfortran", "gfortran", tool_paths, aflplusplus_tool_paths),
         ))
 
         action_configs.append(action_config(
@@ -381,6 +499,34 @@ def _impl(ctx):
         _sanitizer_feature(sanitizer, fortran_extend)
         for sanitizer in sanitizers
     ]
+
+    # These select the afl-cc wrappers as the tools of the action configs. They repeat what the
+    # wrappers export because Bazel does not rerun a compile action when only its tool changes.
+    aflplusplus_features = []
+    if not ctx.attr.exec_configuration:
+        aflplusplus_features = [
+            feature(
+                name = "aflplusplus",
+                enabled = ctx.attr.aflplusplus_enabled or ctx.attr.aflplusplus_cmplog_enabled,
+                env_sets = [env_set(
+                    actions = aflplusplus_action_names,
+                    env_entries = [
+                        env_entry(key = "AFL_DONT_OPTIMIZE", value = "1"),
+                        env_entry(key = "AFL_QUIET", value = "1"),
+                    ],
+                )],
+            ),
+            # Requires instead of implies, for -aflplusplus to turn both off.
+            feature(
+                name = "aflplusplus-cmplog",
+                enabled = ctx.attr.aflplusplus_cmplog_enabled,
+                env_sets = [env_set(
+                    actions = aflplusplus_action_names,
+                    env_entries = [env_entry(key = "AFL_GCC_CMPLOG", value = "1")],
+                )],
+                requires = [feature_set(features = ["aflplusplus"])],
+            ),
+        ]
 
     include_paths_feature = feature(
         name = "include_paths",
@@ -580,7 +726,7 @@ def _impl(ctx):
         fortran_link_flags_feature,
         fortran_coverage_feature,
         extra_fflags_feature,
-    ) + sanitizers_features
+    ) + sanitizers_features + aflplusplus_features
 
     extra_rules_based_features = depset(extra_enabled_features + extra_known_features)
     features.extend([convert_feature(extra_feature[FeatureInfo], enabled = extra_feature in extra_enabled_features) for extra_feature in extra_rules_based_features.to_list()])
@@ -612,8 +758,12 @@ def _impl(ctx):
 cc_toolchain_config = rule(
     implementation = _impl,
     attrs = {
+        "aflplusplus_cmplog_enabled": attr.bool(mandatory = True),
+        "aflplusplus_enabled": attr.bool(mandatory = True),
+        "aflplusplus_tool_paths": attr.string_dict(mandatory = True),
         "cxx_builtin_include_directories": attr.string_list(mandatory = True),
         "enable_fortran": attr.bool(mandatory = True),
+        "exec_configuration": attr.bool(mandatory = True),
         "extra_cflags": attr.string_list(mandatory = True),
         "extra_cxxflags": attr.string_list(mandatory = True),
         "extra_enabled_features": attr.label_list(mandatory = True),
