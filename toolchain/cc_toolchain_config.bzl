@@ -434,6 +434,22 @@ def _impl(ctx):
 
     opt_feature = feature(name = "opt")
 
+    static_linking_mode_feature = feature(name = "static_linking_mode")
+
+    dynamic_linking_mode_feature = feature(name = "dynamic_linking_mode")
+
+    static_link_cpp_runtimes_feature = feature(
+        name = "static_link_cpp_runtimes",
+        enabled = False,
+        flag_sets = [
+            flag_set(
+                actions = fortran_extend(base_link_actions, FORTRAN_ACTION_NAMES.fortran_link_executable) + lto_index_actions,
+                flag_groups = [flag_group(flags = ["-static-libstdc++", "-static-libgcc"])],
+                with_features = [with_feature_set(features = ["static_linking_mode"])],
+            ),
+        ],
+    )
+
     supports_dynamic_linker_feature = feature(
         name = "supports_dynamic_linker",
         enabled = True,
@@ -561,6 +577,9 @@ def _impl(ctx):
             library_search_directories_feature,
             default_link_flags_feature,
             linker_lld_feature,
+            static_linking_mode_feature,
+            dynamic_linking_mode_feature,
+            static_link_cpp_runtimes_feature,
             supports_dynamic_linker_feature,
             supports_pic_feature,
             objcopy_embed_flags_feature,
