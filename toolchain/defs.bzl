@@ -279,6 +279,11 @@ def _gcc_toolchain_impl(rctx):
         )
     ))
 
+    # An unpinned URL can serve different bytes to the next output base.
+    if hasattr(rctx, "repo_metadata"):
+        return rctx.repo_metadata(reproducible = bool(sha256))
+    return None
+
 def _fortran_vars(enable_fortran, gcc_toolchain_workspace_name, include_prefix, binary_prefix):
     load_ = ""
     toolchain = ""
